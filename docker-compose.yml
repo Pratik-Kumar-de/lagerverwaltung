@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lager
+      POSTGRES_USER: lager
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-lager}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      # -h forces TCP, so it is not "healthy" while the first setup is still running
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lager -d lager"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/lager
+      DB_PASSWORD: ${DB_PASSWORD:-lager}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

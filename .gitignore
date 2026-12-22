@@ -1,0 +1,14 @@
+target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# local settings and passwords
+.env
+
+# private notes
+INTERVIEW_PREP*
+issues.csv
+issues.csv
