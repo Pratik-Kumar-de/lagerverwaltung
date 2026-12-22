@@ -7,8 +7,3 @@ target/
 
 # local settings and passwords
 .env
-
-# private notes
-INTERVIEW_PREP*
-issues.csv
-issues.csv
