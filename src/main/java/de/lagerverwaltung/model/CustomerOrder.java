@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ public class CustomerOrder {
 
     // cascade: Positionen werden mit dem Auftrag gespeichert
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @OrderBy("id")
     private List<OrderLine> lines = new ArrayList<>();
 
     // braucht JPA zum Laden
@@ -47,6 +49,10 @@ public class CustomerOrder {
         OrderLine line = new OrderLine(this, article, quantity);
         lines.add(line);
         return line;
+    }
+
+    public void startPicking() {
+        status = OrderStatus.PICKING;
     }
 
     public Long getId() {

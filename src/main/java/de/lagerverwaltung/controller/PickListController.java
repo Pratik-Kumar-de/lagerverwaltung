@@ -1,0 +1,33 @@
+package de.lagerverwaltung.controller;
+
+import de.lagerverwaltung.dto.PickListResponse;
+import de.lagerverwaltung.service.PickListService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api")
+public class PickListController {
+
+    private final PickListService service;
+
+    public PickListController(PickListService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/orders/{id}/pick-list")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PickListResponse create(@PathVariable Long id) {
+        return service.create(id);
+    }
+
+    @GetMapping("/pick-lists/{id}")
+    public PickListResponse findById(@PathVariable Long id) {
+        return service.findById(id);
+    }
+}

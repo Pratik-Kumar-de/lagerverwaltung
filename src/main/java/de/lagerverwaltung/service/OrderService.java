@@ -44,19 +44,18 @@ public class OrderService {
     public OrderResponse create(OrderRequest request) {
         CustomerOrder order = new CustomerOrder(request.customerName());
 
-        // immer gleiche Reihenfolge beim Sperren, sonst Deadlock möglich
-        List<OrderLineRequest> sorted = request.lines().stream()
-                .sorted(Comparator.comparing(OrderLineRequest::articleId))
-                .toList();
-
-        for (OrderLineRequest line : sorted) {
+        for (OrderLineRequest line : request.lines()) {
             Article article = articles.findById(line.articleId())
                     .orElseThrow(() -> new NotFoundException("Artikel nicht gefunden: " + line.articleId()));
             order.addLine(article, line.quantity());
         }
         // erst speichern, die Reservierungen brauchen die ids
         orders.save(order);
-        order.getLines().forEach(line -> reserve(order, line, request.performedBy()));
+
+        // immer gleiche Reihenfolge beim Sperren, sonst Deadlock möglich
+        order.getLines().stream()
+                .sorted(Comparator.comparing(line -> line.getArticle().getId()))
+                .forEach(line -> reserve(order, line, request.performedBy()));
         return OrderResponse.from(order);
     }
 
