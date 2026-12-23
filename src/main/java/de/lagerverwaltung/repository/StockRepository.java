@@ -29,6 +29,14 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
             """, nativeQuery = true)
     List<Stock> findForReservation(Long articleId);
 
+    // wo liegt der Artikel wirklich, vorderstes Fach zuerst
+    @Query("""
+            select s from Stock s join fetch s.location l
+            where s.article.sku = :sku and s.quantity > 0
+            order by l.zone, l.aisle, l.shelf, l.level
+            """)
+    List<Stock> findFilledBySku(String sku);
+
     // Artikel und Fach gleich mitladen, sonst N+1 Abfragen
     @Override
     @EntityGraph(attributePaths = {"article", "location"})
