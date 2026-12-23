@@ -45,6 +45,12 @@ public class Stock {
         reserved += amount;
     }
 
+    // Ware ist raus, also auch nicht mehr reserviert
+    public void pick(int amount) {
+        quantity -= amount;
+        reserved -= amount;
+    }
+
     // reservierte Ware darf kein zweiter Auftrag bekommen
     public int getAvailable() {
         return quantity - reserved;

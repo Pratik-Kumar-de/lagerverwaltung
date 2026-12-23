@@ -55,6 +55,11 @@ public class CustomerOrder {
         status = OrderStatus.PICKING;
     }
 
+    public void finish() {
+        status = OrderStatus.DONE;
+        finishedAt = Instant.now();
+    }
+
     public Long getId() {
         return id;
     }
