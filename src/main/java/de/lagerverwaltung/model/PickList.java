@@ -54,6 +54,11 @@ public class PickList {
         items.add(new PickListItem(this, stock, quantity, items.size() + 1));
     }
 
+    public void confirm() {
+        status = PickListStatus.CONFIRMED;
+        confirmedAt = Instant.now();
+    }
+
     public Long getId() {
         return id;
     }
