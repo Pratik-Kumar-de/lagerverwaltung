@@ -41,6 +41,10 @@ public class Stock {
         quantity += amount;
     }
 
+    public void reserve(int amount) {
+        reserved += amount;
+    }
+
     // reservierte Ware darf kein zweiter Auftrag bekommen
     public int getAvailable() {
         return quantity - reserved;
