@@ -37,6 +37,10 @@ public class Stock {
         this.quantity = quantity;
     }
 
+    public void add(int amount) {
+        quantity += amount;
+    }
+
     // reservierte Ware darf kein zweiter Auftrag bekommen
     public int getAvailable() {
         return quantity - reserved;

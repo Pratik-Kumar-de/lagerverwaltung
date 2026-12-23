@@ -29,6 +29,11 @@ public class StorageLocation {
         this.level = level;
     }
 
+    // kurzer Name wie A-1-3-2, lesbarer als die id
+    public String getCode() {
+        return zone + "-" + aisle + "-" + shelf + "-" + level;
+    }
+
     public Long getId() {
         return id;
     }
