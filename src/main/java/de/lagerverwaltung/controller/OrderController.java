@@ -3,6 +3,8 @@ package de.lagerverwaltung.controller;
 import de.lagerverwaltung.dto.OrderRequest;
 import de.lagerverwaltung.dto.OrderResponse;
 import de.lagerverwaltung.service.OrderService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Aufträge")
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
@@ -24,17 +27,20 @@ public class OrderController {
         this.service = service;
     }
 
+    @Operation(summary = "Auftrag anlegen und Bestand reservieren")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public OrderResponse create(@Valid @RequestBody OrderRequest request) {
         return service.create(request);
     }
 
+    @Operation(summary = "Alle Aufträge auflisten")
     @GetMapping
     public List<OrderResponse> findAll() {
         return service.findAll();
     }
 
+    @Operation(summary = "Einen Auftrag mit Positionen")
     @GetMapping("/{id}")
     public OrderResponse findById(@PathVariable Long id) {
         return service.findById(id);
