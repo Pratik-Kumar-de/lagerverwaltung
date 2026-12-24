@@ -1,179 +1,113 @@
 # lagerverwaltung - Spec
 
-## 1. Goal
+## 1. Ziel
 
-We build a small warehouse management system. It handles articles, storage locations,
-stock and customer orders. It makes pick lists with a good walking route and shows some
-numbers about the warehouse (KPIs).
+Ich will eine kleine Lagerverwaltung bauen. Sie kennt Artikel, Lagerplätze, Bestand und Kundenaufträge. Für Aufträge macht sie Picklisten mit einem sinnvollen Laufweg, und sie zeigt ein paar Kennzahlen (KPIs).
 
-It is a student project to learn and show Java, Spring Boot and SQL. It should stay
-small, so that I can explain every line.
+Es ist ein Studienprojekt, mit dem ich Java, Spring Boot und SQL lernen und zeigen will. Mir ist wichtig, dass es klein bleibt und ich jede Zeile erklären kann.
 
-## 2. Users
+## 2. Wer es benutzt
 
-| User | What they want to do |
-|---|---|
-| Warehouse worker | put stock into a location, get a pick list, pick the items, confirm |
-| Shift lead | create articles and orders, look at KPIs, export lists, check the ABC analysis |
+Ich habe an zwei Personen gedacht. Der Lagerarbeiter lagert Ware ein, holt sich eine Pickliste, pickt und bestätigt. Die Schichtleitung legt Artikel und Aufträge an, schaut sich die Kennzahlen und die ABC-Analyse an und exportiert Listen.
 
-There is no login. The request contains the worker's name (`performedBy`), so we can see
-in the history who did something. This is not secure. It is only ok for a demo.
+Eine Anmeldung gibt es nicht. Der Name des Mitarbeiters steht in der Anfrage (`performedBy`), damit man in der Historie sieht, wer was gemacht hat. Sicher ist das nicht, für eine Demo reicht es.
 
-## 3. Tech
+## 3. Technik
 
-- Java 21, Spring Boot 3 (web, data-jpa, validation)
-- PostgreSQL 16 in Docker Compose
-- Maven, JUnit 5
-- springdoc-openapi for Swagger UI
-- CSV export written by ourselves. Excel (Apache POI) only if there is time.
-- Dashboard: one HTML page with plain JavaScript
+Ich nehme Java 21 und Spring Boot 3 (web, data-jpa, validation), PostgreSQL 16 in Docker Compose, Maven und JUnit 5. Swagger UI kommt von springdoc-openapi. Den CSV-Export schreibe ich selbst, Excel (Apache POI) nur, wenn noch Zeit ist. Das Dashboard ist eine HTML-Seite mit normalem JavaScript.
 
-We use PostgreSQL and not MariaDB because it is more like Oracle. It has sequences and
-window functions, and PL/pgSQL looks similar to PL/SQL.
+PostgreSQL habe ich statt MariaDB gewählt, weil es Oracle ähnlicher ist. Es hat Sequences und Window Functions, und PL/pgSQL sieht so ähnlich aus wie PL/SQL.
 
-We write the tables ourselves in `schema.sql` and the test data in `data.sql`. Hibernate
-only checks that the entities fit the tables.
+Die Tabellen schreibe ich selbst in `schema.sql`, die Testdaten in `data.sql`. Hibernate prüft nur, ob die Entities zu den Tabellen passen.
 
-## 4. Layers
+## 4. Schichten
 
+```
 controller -> service -> repository -> database
+```
 
-| Layer | Job | Why it is separate |
+Der Controller liest die Anfrage, prüft die Eingabe und schickt die Antwort. Fachregeln sollen dort nicht stehen. Die kommen mit den Transaktionen in den Service, so kann ich sie gut testen und der Emulator kann sie auch benutzen. Im Repository stehen die Abfragen, damit das SQL an einer Stelle ist.
+
+Nach außen gibt die API kleine DTO-Records zurück und keine Entities. Dann kann ich die Datenbank ändern, ohne dass sich die API ändert.
+
+## 5. Datenmodell
+
+| Tabelle | Spalten | Regeln |
 |---|---|---|
-| controller | reads the request, checks the input, sends the answer | no business rules in the web code |
-| service | business rules and transactions | easy to test, and the emulator can use it too |
-| repository | database queries | SQL is in one place |
-
-The API uses small DTO records, not the entities. So we can change the database without
-changing the API.
-
-## 5. Data model
-
-| Table | Columns | Rules |
-|---|---|---|
-| article | id, sku, name | sku is unique |
-| storage_location | id, zone, aisle, shelf, level | (zone, aisle, shelf, level) is unique |
-| stock | id, article_id, location_id, quantity, reserved | (article, location) is unique, 0 ≤ reserved ≤ quantity |
+| article | id, sku, name | sku ist eindeutig |
+| storage_location | id, zone, aisle, shelf, level | (zone, aisle, shelf, level) ist eindeutig |
+| stock | id, article_id, location_id, quantity, reserved | (article, location) ist eindeutig, 0 ≤ reserved ≤ quantity |
 | customer_order | id, customer_name, status, created_at, finished_at | status: NEW, PICKING, DONE |
-| order_line | id, order_id, article_id, quantity | quantity > 0, each article only once per order |
-| reservation | id, order_line_id, stock_id, quantity | which stock is reserved for which line |
-| pick_list | id, order_id, status, created_at, confirmed_at | one per order, status: OPEN, CONFIRMED |
-| pick_list_item | id, pick_list_id, stock_id, quantity, position | position is the place in the route |
-| stock_movement | id, article_id, location_id, order_id, type, quantity, performed_by, created_at | type: PUT_IN, RESERVE, PICK. We only add rows, we never change them. |
+| order_line | id, order_id, article_id, quantity | quantity > 0, jeder Artikel nur einmal pro Auftrag |
+| reservation | id, order_line_id, stock_id, quantity | welcher Bestand für welche Position reserviert ist |
+| pick_list | id, order_id, status, created_at, confirmed_at | eine pro Auftrag, status: OPEN, CONFIRMED |
+| pick_list_item | id, pick_list_id, stock_id, quantity, position | position ist die Stelle in der Route |
+| stock_movement | id, article_id, location_id, order_id, type, quantity, performed_by, created_at | type: PUT_IN, RESERVE, PICK. Es kommen nur Zeilen dazu, geändert wird nichts. |
 
-We need the `reservation` table because one order line can be reserved from more than one
-location. The pick list has to know which ones.
+Die Tabelle `reservation` brauche ich, weil eine Position aus mehreren Fächern reserviert werden kann. Die Pickliste muss wissen, aus welchen.
 
-Available stock = quantity - reserved.
+Verfügbar ist `quantity - reserved`.
 
-## 6. Warehouse layout
+## 6. Aufbau vom Lager
 
-- 100 locations: 10 aisles, 5 shelves per aisle, 2 levels per shelf
-- Zone A is aisles 1-3 (front), zone B is aisles 4-6, zone C is aisles 7-10
-- Every walk starts and ends at the depot. It is at the front, next to aisle 1.
-- There is one cross aisle at the front and one at the back
-- Walking distance: 1 per shelf, 3 from one aisle to the next. Levels do not count.
+Es gibt 100 Plätze: 10 Gänge, 5 Regale pro Gang, 2 Ebenen pro Regal. Zone A sind die Gänge 1 bis 3 (vorne), Zone B die Gänge 4 bis 6, Zone C die Gänge 7 bis 10.
 
-## 7. Features and acceptance criteria
+Jeder Weg beginnt und endet am Depot, das vorne neben Gang 1 liegt. Vorne und hinten gibt es je einen Quergang. Beim Laufweg zählt ein Regal als 1 und der Wechsel zum nächsten Gang als 3. Die Ebenen zählen nicht.
 
-### F1 Setup and test data
-- `docker compose up` starts the database and the app.
-- The database has 100 locations, 50 articles and some stock.
-- A restart does not create the test data twice.
+## 7. Funktionen und Akzeptanzkriterien
 
-### F2 Articles
-- We can create an article and list all articles.
-- A sku that already exists gives 409. An empty sku or name gives 400.
+**F1 Setup und Testdaten.** `docker compose up` startet Datenbank und Anwendung. In der Datenbank sind 100 Plätze, 50 Artikel und etwas Bestand. Nach einem Neustart sind die Testdaten nicht doppelt.
 
-### F3 Put stock into a location
-- Stock of an article is added to a location (new row or higher quantity).
-- Quantity 0 or less gives 400. Unknown article or location gives 404.
-- A PUT_IN movement is saved.
+**F2 Artikel.** Man kann einen Artikel anlegen und alle auflisten. Gibt es die sku schon, kommt 409. Bei leerer sku oder leerem Namen kommt 400.
 
-### F4 Create an order and reserve stock
-- An order has a customer name and at least one line.
-- Stock is reserved from the front locations first. It can come from several locations.
-- If one line cannot be fully reserved, the whole order is rejected with 409. The message
-  shows the sku, the requested amount and the available amount. Nothing is saved.
-- Every reservation saves a RESERVE movement.
-- Two orders at the same time cannot reserve the same items (row lock in the database).
+**F3 Einlagern.** Der Bestand eines Artikels wird zu einem Platz dazugebucht, entweder als neue Zeile oder als höhere Menge. Menge 0 oder weniger gibt 400, ein unbekannter Artikel oder Platz 404. Dabei wird eine PUT_IN-Bewegung gespeichert.
 
-### F5 Pick list and route
-- Each order can get one pick list. A second try gives 409. The order changes to PICKING.
-- Items are sorted by zone, then aisle. In the 1st, 3rd, ... visited aisle we go up the
-  shelves. In the 2nd, 4th, ... we go down (snake route).
-- The answer shows the walking distance in the order of the order lines and in the order
-  of the route.
-- The snake route is a simple rule. It is not always the shortest way, so we show both
-  numbers as they are.
+**F4 Auftrag anlegen und reservieren.** Ein Auftrag hat einen Kundennamen und mindestens eine Position. Reserviert wird zuerst aus den vorderen Plätzen, auch aus mehreren. Kann eine Position nicht komplett reserviert werden, wird der ganze Auftrag mit 409 abgelehnt. In der Meldung stehen sku, angefragte und verfügbare Menge, und es wird nichts gespeichert. Jede Reservierung schreibt eine RESERVE-Bewegung. Zwei gleichzeitige Aufträge dürfen nicht dieselbe Ware reservieren (Row Lock in der Datenbank).
 
-### F6 Confirm picking
-- Confirming lowers quantity and reserved, saves PICK movements and sets the order to DONE.
-- Confirming a second time gives 409 and changes nothing.
+**F5 Pickliste und Route.** Jeder Auftrag kann eine Pickliste bekommen, ein zweiter Versuch gibt 409. Der Auftrag wechselt auf PICKING. Sortiert wird nach Zone, dann Gang. Im 1., 3. und jedem weiteren ungeraden besuchten Gang gehe ich die Regale hoch, im 2., 4. und so weiter runter (Schlangenroute). Die Antwort zeigt den Weg einmal in der Reihenfolge der Positionen und einmal in der Reihenfolge der Route. Die Schlangenroute ist eine einfache Regel und nicht immer der kürzeste Weg, deshalb zeige ich beide Zahlen so wie sie sind.
 
-### F7 ABC analysis
-- An SQL query (GROUP BY) counts the order lines per article, also articles with 0.
-- Sorted by count: A is about the first 80 % of all picks, B the next 15 %, C the rest.
-- Articles that were never ordered are C. If there are no orders, everything is C.
-- If an A article is not in zone A, we suggest a free location in zone A. Nothing is
-  moved automatically.
+**F6 Picken bestätigen.** Beim Bestätigen gehen quantity und reserved runter, es werden PICK-Bewegungen gespeichert und der Auftrag wird DONE. Ein zweites Bestätigen gibt 409 und ändert nichts.
 
-### F8 KPIs and dashboard
-- New orders per hour (last 24 hours)
-- Number of open and finished orders
-- Low stock warnings (available is below a limit that can be set, default 10)
-- Fill level per zone = used locations / all locations of the zone
-- Top 10 articles by number of order lines
-- One dashboard page shows all of this and reloads by itself.
+**F7 ABC-Analyse.** Eine SQL-Abfrage mit GROUP BY zählt die Auftragspositionen pro Artikel, auch Artikel mit 0. Nach Anzahl sortiert ist A ungefähr die ersten 80 % aller Picks, B die nächsten 15 % und C der Rest. Nie bestellte Artikel sind C, und ohne Aufträge ist alles C. Liegt ein A-Artikel nicht in Zone A, schlage ich einen freien Platz dort vor. Umgelagert wird nichts automatisch.
 
-### F9 Export
-- Stock list and pick lists can be downloaded as CSV. The file opens correctly in Excel.
+**F8 Kennzahlen und Dashboard.** Gezeigt werden neue Aufträge pro Stunde (letzte 24 Stunden), offene und fertige Aufträge, Warnungen bei knappem Bestand (verfügbar unter einer einstellbaren Grenze, Standard 10), der Füllstand pro Zone (belegte Plätze durch alle Plätze der Zone) und die Top 10 Artikel nach Anzahl der Positionen. Alles steht auf einer Dashboard-Seite, die sich selbst neu lädt.
 
-### F10 Swagger
-- All endpoints are shown in Swagger UI and can be tried there.
+**F9 Export.** Bestandsliste und Picklisten kann man als CSV herunterladen. Die Datei lässt sich in Excel richtig öffnen.
 
-### F11 Emulation
-- We can start it with a duration and orders per minute, stop it early and ask for the
-  status.
-- It creates random orders (some articles much more often than others). Then it picks and
-  confirms them. It uses the same services as the REST API.
-- The status shows created, rejected (not enough stock) and finished orders.
-- Only one emulation can run at a time.
+**F10 Swagger.** Alle Endpunkte stehen in Swagger UI und können dort ausprobiert werden.
 
-### F12 Tests, CI, README
-- Unit tests for the pick route and the ABC analysis.
-- Integration tests for the main endpoints with a real PostgreSQL.
-- GitLab CI builds and tests on every push. No real secrets in the repo.
-- README in English: how to start, screenshots and what could be better.
+**F11 Emulation.** Man startet sie mit Dauer und Aufträgen pro Minute, kann sie früher stoppen und den Status abfragen. Sie erzeugt zufällige Aufträge, wobei manche Artikel viel öfter vorkommen, und pickt und bestätigt sie danach. Dafür benutzt sie dieselben Services wie die REST API. Der Status zeigt angelegte, abgelehnte (zu wenig Bestand) und fertige Aufträge. Es läuft immer nur eine Emulation.
 
-## 8. REST endpoints
+**F12 Tests, CI, README.** Unit-Tests für die Route und die ABC-Analyse, Integrationstests für die wichtigsten Endpunkte mit einem echten PostgreSQL. GitLab CI baut und testet bei jedem Push, ohne echte Passwörter im Repo. Die README ist auf Deutsch und erklärt den Start, hat Screenshots und sagt, was man noch besser machen könnte.
 
-| Method | Path | What it does | Errors |
-|---|---|---|---|
-| POST | /api/articles | create article | 400, 409 |
-| GET | /api/articles | list articles | |
-| GET | /api/locations | list storage locations | |
-| POST | /api/stock | put stock into a location | 400, 404 |
-| GET | /api/stock | list stock | |
-| GET | /api/movements | stock history | |
-| POST | /api/orders | create order and reserve stock | 400, 404, 409 |
-| GET | /api/orders | list orders | |
-| GET | /api/orders/{id} | one order with lines | 404 |
-| POST | /api/orders/{id}/pick-list | create pick list | 404, 409 |
-| GET | /api/pick-lists/{id} | show pick list | 404 |
-| POST | /api/pick-lists/{id}/confirm | confirm picking | 404, 409 |
-| GET | /api/abc-analysis | ABC classes and suggestions | |
-| GET | /api/kpis | all KPIs | |
-| GET | /api/export/stock.csv | stock export | |
-| GET | /api/export/pick-lists/{id}.csv | pick list export | 404 |
-| POST | /api/emulation/start | start emulation | 400, 409 |
-| POST | /api/emulation/stop | stop emulation | |
-| GET | /api/emulation/status | emulation status | |
+## 8. REST-Endpunkte
 
-Errors use the normal Spring `ProblemDetail` JSON format.
+Rechts stehen die Fehlercodes, die vorkommen können.
 
-## 9. What we do not build
+```
+POST  /api/articles                      Artikel anlegen             400, 409
+GET   /api/articles                      Artikel auflisten
+GET   /api/locations                     Lagerplätze auflisten
+POST  /api/stock                         Ware einlagern              400, 404
+GET   /api/stock                         Bestand auflisten
+GET   /api/movements                     Historie
+POST  /api/orders                        Auftrag und Reservierung    400, 404, 409
+GET   /api/orders                        Aufträge auflisten
+GET   /api/orders/{id}                   ein Auftrag mit Positionen  404
+POST  /api/orders/{id}/pick-list         Pickliste erzeugen          404, 409
+GET   /api/pick-lists/{id}               Pickliste anzeigen          404
+POST  /api/pick-lists/{id}/confirm       Picken bestätigen           404, 409
+GET   /api/abc-analysis                  ABC-Klassen und Vorschläge
+GET   /api/kpis                          alle Kennzahlen
+GET   /api/export/stock.csv              Bestand exportieren
+GET   /api/export/pick-lists/{id}.csv    Pickliste exportieren       404
+POST  /api/emulation/start               Emulation starten           400, 409
+POST  /api/emulation/stop                Emulation stoppen
+GET   /api/emulation/status              Status der Emulation
+```
 
-Login and roles, cloud, microservices, cancelling orders, returns, batch or expiry dates,
-location capacity, several pickers or several orders in one walk, real hardware
-(conveyors, scanners), AI features.
+Fehler kommen im normalen `ProblemDetail`-Format von Spring als JSON.
+
+## 9. Was ich nicht baue
+
+Login und Rollen, Cloud, Microservices, Stornieren, Retouren, Chargen oder Ablaufdaten, Platzkapazitäten, mehrere Picker oder mehrere Aufträge auf einem Weg und echte Hardware wie Förderbänder oder Scanner lasse ich weg.

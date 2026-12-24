@@ -50,6 +50,13 @@ class ArticleApiTest {
                 .andExpect(jsonPath("$[0].zone").value("A"));
     }
 
+    @Test
+    void listsArticlesSortedBySku() throws Exception {
+        mvc.perform(get("/api/articles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("ART-001"));
+    }
+
     private ResultActions postArticle(String json) throws Exception {
         return mvc.perform(post("/api/articles").contentType(MediaType.APPLICATION_JSON).content(json));
     }

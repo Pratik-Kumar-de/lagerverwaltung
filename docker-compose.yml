@@ -11,7 +11,7 @@ services:
       - db-data:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     healthcheck:
-      # -h forces TCP, so it is not "healthy" while the first setup is still running
+      # -h erzwingt TCP, sonst ist sie schon beim ersten Setup "healthy"
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lager -d lager"]
       interval: 3s
       timeout: 3s
