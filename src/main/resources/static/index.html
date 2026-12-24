@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lager-Dashboard</title>
+<style>
+    :root { --bg: #f9f9f7; --card: #fcfcfb; --text: #0b0b0b; --muted: #52514e; --line: #e1e0d9;
+            --bar: #2a78d6; --track: #cde2fb; }
+    /* Dunkelmodus eigene Farben, nicht einfach umgedreht */
+    @media (prefers-color-scheme: dark) {
+        :root { --bg: #0d0d0d; --card: #1a1a19; --text: #ffffff; --muted: #c3c2b7; --line: #2c2c2a;
+                --bar: #3987e5; --track: #1c2f47; }
+    }
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    h1 { font-size: 22px; margin: 0; }
+    h2 { font-size: 15px; margin: 0 0 12px; }
+    #status { color: var(--muted); font-size: 13px; margin: 4px 0 16px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .wide { grid-column: 1 / -1; }
+    .number { font-size: 40px; font-weight: 600; }
+    .label { color: var(--muted); font-size: 13px; }
+    .chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--line); }
+    /* ganze Spalte hat den Tooltip, auch wenn der Balken winzig ist */
+    .column { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .column div { width: 100%; max-width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+    .column span { font-size: 12px; color: var(--muted); }
+    .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .meter { margin-bottom: 12px; }
+    .track { background: var(--track); border-radius: 4px; height: 10px; margin-top: 4px; }
+    .fill { background: var(--bar); border-radius: 4px; height: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: normal; }
+    td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .scroll { max-height: 280px; overflow-y: auto; }
+    summary { color: var(--muted); font-size: 13px; margin-top: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Lager-Dashboard</h1>
+<div id="status">Lade Daten ...</div>
+
+<div class="grid">
+    <div class="card"><div class="label">Offene Aufträge</div><div class="number" id="open">-</div></div>
+    <div class="card"><div class="label">Fertige Aufträge</div><div class="number" id="finished">-</div></div>
+
+    <div class="card wide">
+        <h2>Neue Aufträge pro Stunde (letzte 24 Stunden)</h2>
+        <div class="chart" id="hours"></div>
+        <div class="axis"><span id="firstHour"></span><span>jetzt</span></div>
+        <details>
+            <summary>Als Tabelle</summary>
+            <div class="scroll"><table><thead><tr><th>Stunde</th><th>Aufträge</th></tr></thead>
+                <tbody id="hourRows"></tbody></table></div>
+        </details>
+    </div>
+
+    <div class="card"><h2>Füllstand pro Zone</h2><div id="zones"></div></div>
+
+    <div class="card"><h2>Top 10 Artikel</h2>
+        <table><thead><tr><th>SKU</th><th>Name</th><th>Positionen</th></tr></thead><tbody id="top"></tbody></table>
+    </div>
+
+    <div class="card"><h2>Knapper Bestand</h2>
+        <div class="scroll"><table><thead><tr><th>SKU</th><th>Name</th><th>verfügbar</th></tr></thead>
+            <tbody id="low"></tbody></table></div>
+    </div>
+</div>
+
+<script>
+    let lastData = "";
+
+    // textContent statt innerHTML, sonst kann ein Artikelname Code einschleusen
+    function element(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    }
+
+    function fillTable(id, rows) {
+        const body = document.getElementById(id);
+        body.replaceChildren(...rows.map(cells => {
+            const tr = element("tr");
+            tr.append(...cells.map(cell => element("td", cell)));
+            return tr;
+        }));
+        if (rows.length === 0) {
+            const td = element("td", "Noch keine Einträge", "label");
+            td.colSpan = 3;
+            body.append(td);
+        }
+    }
+
+    function time(value) {
+        return new Date(value).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function showHours(hours) {
+        // mindestens 1, sonst Division durch 0
+        const max = Math.max(1, ...hours.map(h => h.orders));
+        const highest = hours.findIndex(h => h.orders === max);
+
+        document.getElementById("hours").replaceChildren(...hours.map((h, i) => {
+            const column = element("div", undefined, "column");
+            column.title = time(h.hour) + " Uhr: " + h.orders + " Aufträge";
+            // nur den höchsten Balken beschriften, sonst wird es voll
+            if (i === highest) column.append(element("span", h.orders));
+            const bar = element("div");
+            bar.style.height = (h.orders / max * 85) + "%";
+            column.append(bar);
+            return column;
+        }));
+        document.getElementById("firstHour").textContent = time(hours[0].hour);
+        fillTable("hourRows", hours.map(h => [time(h.hour), h.orders]));
+    }
+
+    function showZones(zones) {
+        document.getElementById("zones").replaceChildren(...zones.map(z => {
+            const meter = element("div", undefined, "meter");
+            meter.append(element("div", "Zone " + z.zone + ": " + z.percent + " % (" + z.used + " von " + z.total + " Plätzen)"));
+            const track = element("div", undefined, "track");
+            const fill = element("div", undefined, "fill");
+            fill.style.width = z.percent + "%";
+            track.append(fill);
+            meter.append(track);
+            return meter;
+        }));
+    }
+
+    async function load() {
+        const status = document.getElementById("status");
+        try {
+            const response = await fetch("/api/kpis");
+            if (!response.ok) throw new Error(response.status);
+            const text = await response.text();
+            status.textContent = "Stand: " + new Date().toLocaleTimeString("de-DE");
+
+            // nur neu zeichnen wenn sich was geändert hat, sonst springt die Seite
+            if (text === lastData) return;
+            lastData = text;
+
+            const data = JSON.parse(text);
+            document.getElementById("open").textContent = data.orders.open;
+            document.getElementById("finished").textContent = data.orders.finished;
+            showHours(data.ordersPerHour);
+            showZones(data.zones);
+            fillTable("top", data.topArticles.map(a => [a.sku, a.name, a.orderLines]));
+            fillTable("low", data.lowStock.map(a => [a.sku, a.name, a.available]));
+        } catch (error) {
+            status.textContent = "Keine Verbindung zum Server. Neuer Versuch in 5 Sekunden.";
+        }
+    }
+
+    load();
+    setInterval(load, 5000);
+</script>
+</body>
+</html>
