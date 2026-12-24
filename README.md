@@ -1,6 +1,6 @@
 # lagerverwaltung
 
-Das ist mein Studienprojekt, eine kleine Lagerverwaltung. Ich wollte damit Java, Spring Boot und SQL üben. Mir war wichtig, dass es klein bleibt und ich den Code erklären kann.
+Das ist mein Studienprojekt, eine kleine Lagerverwaltung. Ich wollte damit Java, Spring Boot und SQL üben. 
 
 Ich kann Artikel anlegen, Ware einlagern und Aufträge erstellen. Bei einem Auftrag wird der Bestand reserviert, danach bekomme ich eine Pickliste mit einem Weg durchs Lager. Später habe ich noch eine ABC-Analyse, ein Dashboard, einen CSV-Export und einen Emulator dazugebaut.
 
