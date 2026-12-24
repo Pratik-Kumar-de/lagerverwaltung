@@ -1,8 +1,8 @@
-# lagerverwaltung - Planning
+# lagerverwaltung - Planung
 
-## Milestones
+Ich habe das Projekt in fünf Milestones und 20 Issues aufgeteilt. Die Stunden sind geschätzt.
 
-| Milestone | Due date |
+| Milestone | Termin |
 |---|---|
 | M1 Setup & data model | 23.12.2026 |
 | M2 Orders & stock | 25.12.2026 |
@@ -10,163 +10,158 @@
 | M4 KPI dashboard, export, Swagger | 29.12.2026 |
 | M5 Emulation, CI, README | 31.12.2026 |
 
-## M1 Setup & data model (due 23.12.2026)
+## M1 Setup & data model (bis 23.12.2026)
 
 ### #1 Project setup with Spring Boot and Docker Compose (ca. 2.5 h)
-Create the Maven project (Java 21) with packages for the layers. Add a Dockerfile and a
-Docker Compose file with PostgreSQL. Add springdoc now, so we can try endpoints early.
+Ich lege das Maven-Projekt (Java 21) mit Packages für die Schichten an, dazu ein Dockerfile und eine Docker-Compose-Datei mit PostgreSQL. springdoc kommt gleich mit rein, damit ich Endpunkte früh ausprobieren kann.
 
-- [ ] `docker compose up` starts the database and the app
-- [ ] There is a second database `lager_test` for tests
-- [ ] Swagger UI opens in the browser
-- [ ] `mvn verify` runs without errors
+- [ ] `docker compose up` startet Datenbank und Anwendung
+- [ ] Es gibt eine zweite Datenbank `lager_test` für Tests
+- [ ] Swagger UI öffnet sich im Browser
+- [ ] `mvn verify` läuft ohne Fehler
 
 ### #2 Database schema (ca. 2 h)
-Write `schema.sql` with all tables, keys, constraints and indexes.
+Ich schreibe `schema.sql` mit allen Tabellen, Keys, Constraints und Indizes.
 
-- [ ] All tables from SPEC.md section 5 are created
-- [ ] Unique, foreign key and check constraints are in the database
-- [ ] A second start of the app gives no error
+- [ ] Alle Tabellen aus SPEC.md Abschnitt 5 werden angelegt
+- [ ] Unique-, Foreign-Key- und Check-Constraints sind in der Datenbank
+- [ ] Ein zweiter Start der Anwendung gibt keinen Fehler
 
 ### #3 Entities and repositories (ca. 2 h)
-Write JPA entities that fit the tables. Add repositories where we need them.
+Ich schreibe JPA-Entities, die zu den Tabellen passen, und Repositories dort, wo ich sie brauche.
 
-- [ ] The app starts with `ddl-auto=validate`
-- [ ] Relations between entities are mapped
-- [ ] Status and movement type are enums
+- [ ] Die Anwendung startet mit `ddl-auto=validate`
+- [ ] Die Beziehungen zwischen den Entities sind gemappt
+- [ ] Status und Bewegungstyp sind Enums
 
 ### #4 Test data (ca. 1.5 h)
-Write `data.sql` with locations, articles and stock.
+Ich schreibe `data.sql` mit Lagerplätzen, Artikeln und Bestand.
 
-- [ ] 100 locations in zones A, B and C like in SPEC.md section 6
-- [ ] 50 articles with stock
-- [ ] A restart does not create data twice
+- [ ] 100 Plätze in den Zonen A, B und C wie in SPEC.md Abschnitt 6
+- [ ] 50 Artikel mit Bestand
+- [ ] Ein Neustart legt nichts doppelt an
 
-## M2 Orders & stock (due 25.12.2026)
+## M2 Orders & stock (bis 25.12.2026)
 
 ### #5 Article and location endpoints with error handling (ca. 2 h)
-Create and list articles, list locations. Handle errors in one place and return them as
-`ProblemDetail`.
+Artikel anlegen und auflisten, Lagerplätze auflisten. Fehler behandle ich an einer Stelle und gebe sie als `ProblemDetail` zurück.
 
-- [ ] POST and GET /api/articles work, GET /api/locations works
-- [ ] A sku that already exists gives 409, empty fields give 400
+- [ ] POST und GET /api/articles funktionieren, GET /api/locations auch
+- [ ] Eine sku, die es schon gibt, gibt 409, leere Felder geben 400
 
 ### #6 Put stock into a location and save the history (ca. 2 h)
-We can add stock to a location. Every change is written to `stock_movement`.
+Man kann Ware in einen Platz einlagern. Jede Änderung schreibe ich in `stock_movement`.
 
-- [ ] POST /api/stock creates or increases stock
-- [ ] A PUT_IN movement with name, time and amount is saved
-- [ ] GET /api/stock and GET /api/movements work
+- [ ] POST /api/stock legt Bestand an oder erhöht ihn
+- [ ] Eine PUT_IN-Bewegung mit Name, Zeit und Menge wird gespeichert
+- [ ] GET /api/stock und GET /api/movements funktionieren
 
 ### #7 Create orders and reserve stock (ca. 3 h)
-A new order reserves its stock in one transaction. A row lock stops double booking.
+Ein neuer Auftrag reserviert seinen Bestand in einer Transaktion. Ein Row Lock verhindert, dass etwas doppelt vergeben wird.
 
-- [ ] Stock is reserved from the front locations first
-- [ ] Not enough stock gives 409 with sku, requested and available amount
-- [ ] A rejected order leaves nothing in the database
-- [ ] RESERVE movements and reservation rows are saved
-- [ ] GET /api/orders and GET /api/orders/{id} work
+- [ ] Zuerst wird aus den vorderen Plätzen reserviert
+- [ ] Zu wenig Bestand gibt 409 mit sku, angefragter und verfügbarer Menge
+- [ ] Ein abgelehnter Auftrag hinterlässt nichts in der Datenbank
+- [ ] RESERVE-Bewegungen und Reservierungen werden gespeichert
+- [ ] GET /api/orders und GET /api/orders/{id} funktionieren
 
 ### #8 Integration tests for articles, stock and orders (ca. 1 h)
-Tests run against the `lager_test` database.
+Die Tests laufen gegen die Datenbank `lager_test`.
 
-- [ ] Tests for a good order, a rejected order and a double sku
-- [ ] Two orders at the same time cannot both get the last items
+- [ ] Tests für einen guten Auftrag, einen abgelehnten und eine doppelte sku
+- [ ] Zwei gleichzeitige Aufträge können nicht beide die letzten Stücke bekommen
 
-## M3 Picking & ABC analysis (due 27.12.2026)
+## M3 Picking & ABC analysis (bis 27.12.2026)
 
 ### #9 Pick list with snake route (ca. 3 h)
-Create a pick list, sort it into a walking route and calculate the distance.
+Ich erzeuge eine Pickliste, sortiere sie zu einem Laufweg und rechne die Strecke aus.
 
-- [ ] POST /api/orders/{id}/pick-list and GET /api/pick-lists/{id} work
-- [ ] A second pick list for the same order gives 409
-- [ ] The answer shows the distance before and after sorting
-- [ ] Unit tests for sorting and distance
+- [ ] POST /api/orders/{id}/pick-list und GET /api/pick-lists/{id} funktionieren
+- [ ] Eine zweite Pickliste für denselben Auftrag gibt 409
+- [ ] Die Antwort zeigt die Strecke vor und nach dem Sortieren
+- [ ] Unit-Tests für Sortierung und Strecke
 
 ### #10 Confirm picking (ca. 1.5 h)
-Confirming takes the items out of stock and finishes the order.
+Beim Bestätigen wird die Ware aus dem Bestand gebucht und der Auftrag ist fertig.
 
-- [ ] Quantity and reserved go down, PICK movements are saved, order is DONE
-- [ ] Confirming twice gives 409 and changes nothing
-- [ ] Integration test for the whole way: order, pick list, confirm
+- [ ] quantity und reserved gehen runter, PICK-Bewegungen werden gespeichert, der Auftrag ist DONE
+- [ ] Zweimal bestätigen gibt 409 und ändert nichts
+- [ ] Integrationstest für den ganzen Weg: Auftrag, Pickliste, bestätigen
 
 ### #11 ABC analysis (ca. 2.5 h)
-Count the order lines per article with SQL. Set the class A, B or C in Java.
+Ich zähle mit SQL die Auftragspositionen pro Artikel und setze die Klasse A, B oder C in Java.
 
-- [ ] GET /api/abc-analysis returns count, share and class per article
-- [ ] Articles without orders are C
-- [ ] Unit tests for the limits 80 % and 95 %, and for "no orders"
+- [ ] GET /api/abc-analysis liefert Anzahl, Anteil und Klasse pro Artikel
+- [ ] Artikel ohne Aufträge sind C
+- [ ] Unit-Tests für die Grenzen 80 % und 95 % und für "keine Aufträge"
 
 ### #12 Location suggestions for A articles (ca. 1 h)
-If an A article is far back, suggest a free location in zone A.
+Liegt ein A-Artikel weit hinten, schlage ich einen freien Platz in Zone A vor.
 
-- [ ] Each suggestion shows the article, the current and the suggested location
-- [ ] The same location is not suggested twice
-- [ ] Nothing is moved automatically
+- [ ] Jeder Vorschlag zeigt Artikel, jetzigen und vorgeschlagenen Platz
+- [ ] Derselbe Platz wird nicht zweimal vorgeschlagen
+- [ ] Es wird nichts automatisch umgelagert
 
-## M4 KPI dashboard, export, Swagger (due 29.12.2026)
+## M4 KPI dashboard, export, Swagger (bis 29.12.2026)
 
 ### #13 KPI endpoint (ca. 3 h)
-One endpoint returns all KPIs. SQL queries calculate them.
+Ein Endpunkt liefert alle Kennzahlen. Gerechnet wird mit SQL-Abfragen.
 
-- [ ] Orders per hour, open and finished orders
-- [ ] Low stock warnings and fill level per zone
-- [ ] Top 10 articles
-- [ ] Integration test for the endpoint
+- [ ] Aufträge pro Stunde, offene und fertige Aufträge
+- [ ] Warnungen bei knappem Bestand und Füllstand pro Zone
+- [ ] Top 10 Artikel
+- [ ] Integrationstest für den Endpunkt
 
 ### #14 Dashboard page (ca. 2 h)
-A simple HTML page that shows the data from the KPI endpoint.
+Eine einfache HTML-Seite zeigt die Daten vom KPI-Endpunkt.
 
-- [ ] All KPIs are visible
-- [ ] The page reloads the data every few seconds
+- [ ] Alle Kennzahlen sind zu sehen
+- [ ] Die Seite lädt die Daten alle paar Sekunden neu
 
 ### #15 CSV export (ca. 2 h)
-Download the stock list and a pick list. Excel only if there is time.
+Bestandsliste und eine Pickliste zum Herunterladen. Excel nur, wenn noch Zeit ist.
 
-- [ ] Both files open correctly in Excel (columns and umlauts)
-- [ ] Text with the separator in it does not break the columns
+- [ ] Beide Dateien öffnen sich richtig in Excel (Spalten und Umlaute)
+- [ ] Text mit dem Trennzeichen darin macht die Spalten nicht kaputt
 
 ### #16 Swagger descriptions (ca. 1 h)
-Add short descriptions, so the API is easy to understand and try.
+Ich ergänze kurze Beschreibungen, damit man die API leicht versteht und ausprobieren kann.
 
-- [ ] Every endpoint has a group and a short summary
-- [ ] Request fields have example values
+- [ ] Jeder Endpunkt hat eine Gruppe und eine kurze Beschreibung
+- [ ] Die Felder der Anfragen haben Beispielwerte
 
-## M5 Emulation, CI, README (due 31.12.2026)
+## M5 Emulation, CI, README (bis 31.12.2026)
 
 ### #17 Emulator (ca. 3 h)
-Creates random orders for some minutes, then picks and confirms them.
+Erzeugt ein paar Minuten lang zufällige Aufträge, pickt und bestätigt sie.
 
-- [ ] Start, stop and status endpoints work
-- [ ] Some articles are ordered much more often than others
-- [ ] Rejected orders are counted and the run goes on
-- [ ] A second start while it runs gives 409
+- [ ] Die Endpunkte für Start, Stopp und Status funktionieren
+- [ ] Manche Artikel werden viel öfter bestellt als andere
+- [ ] Abgelehnte Aufträge werden gezählt und es läuft weiter
+- [ ] Ein zweiter Start während des Laufs gibt 409
 
 ### #18 GitLab CI pipeline (ca. 1.5 h)
-Build and test on every push, with a PostgreSQL service.
+Bei jedem Push wird gebaut und getestet, mit PostgreSQL als Service.
 
-- [ ] The pipeline is green on GitLab
-- [ ] No real secrets in the repo
+- [ ] Die Pipeline ist grün auf GitLab
+- [ ] Keine echten Passwörter im Repo
 
 ### #19 Missing tests and cleanup (ca. 1.5 h)
-Add missing tests and delete code we do not use.
+Ich ergänze fehlende Tests und lösche Code, den ich nicht benutze.
 
-- [ ] Every main endpoint has at least one integration test
-- [ ] `mvn verify` is green
-- [ ] Comments are short and explain why
+- [ ] Jeder wichtige Endpunkt hat mindestens einen Integrationstest
+- [ ] `mvn verify` ist grün
+- [ ] Kommentare sind kurz und erklären warum
 
 ### #20 README with screenshots (ca. 2 h)
-Write the README.
+Ich schreibe die README.
 
-- [ ] What it is, why I built it, how to start, what I would improve
-- [ ] Screenshots of dashboard, Swagger and pipeline
-- [ ] The start steps work on a fresh clone
+- [ ] Was es ist, warum ich es gebaut habe, wie man es startet, was ich verbessern würde
+- [ ] Screenshots von Dashboard, Swagger und Pipeline
+- [ ] Die Startschritte funktionieren auf einem frischen Klon
 
-## How we work
+## Wie ich arbeite
 
-- One issue at a time. Close it only when all boxes are checked.
-- Push after every finished issue, so GitLab shows the real progress.
-- If M3 is not done by its due date, we drop things in this order:
-  1. Excel export
-  2. #12 location suggestions
-  3. #16 Swagger examples and dashboard styling
+Ich mache immer nur ein Issue auf einmal und schließe es erst, wenn alle Haken gesetzt sind. Nach jedem fertigen Issue pushe ich, damit man in GitLab den echten Fortschritt sieht.
+
+Falls M3 bis zum Termin nicht fertig ist, streiche ich in dieser Reihenfolge: zuerst den Excel-Export, dann #12 (Lagerplatz-Vorschläge), dann die Swagger-Beispiele aus #16 und das Styling vom Dashboard.
