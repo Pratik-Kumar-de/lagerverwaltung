@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import de.lagerverwaltung.model.Article;
 import de.lagerverwaltung.model.Stock;
 import de.lagerverwaltung.model.StorageLocation;
@@ -85,6 +86,17 @@ class OrderApiTest {
     @Test
     void unknownOrderGives404() throws Exception {
         mvc.perform(get("/api/orders/-1")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createdOrderCanBeRead() throws Exception {
+        String body = order(line(articleId, 2)).andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(body, "$.id");
+
+        mvc.perform(get("/api/orders/{id}", id)).andExpect(jsonPath("$.lines[0].sku").value("ORDER-1"));
+        mvc.perform(get("/api/orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==%d)]".formatted(id)).exists());
     }
 
     private String line(Long article, int quantity) {

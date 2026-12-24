@@ -1,10 +1,13 @@
 package de.lagerverwaltung;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import de.lagerverwaltung.dto.OrderLineRequest;
 import de.lagerverwaltung.dto.OrderRequest;
 import de.lagerverwaltung.model.Article;
@@ -87,6 +90,18 @@ class PickListApiTest {
     void secondPickListGives409() throws Exception {
         mvc.perform(post("/api/orders/{id}/pick-list", orderId)).andExpect(status().isCreated());
         mvc.perform(post("/api/orders/{id}/pick-list", orderId)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void pickListCanBeReadAndExported() throws Exception {
+        String body = mvc.perform(post("/api/orders/{id}/pick-list", orderId))
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(body, "$.id");
+
+        mvc.perform(get("/api/pick-lists/{id}", id)).andExpect(jsonPath("$.items.length()").value(2));
+        mvc.perform(get("/api/export/pick-lists/{id}.csv", id))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("PICK-2")));
     }
 
     @Test

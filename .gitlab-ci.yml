@@ -4,7 +4,7 @@ stages:
 build-and-test:
   stage: build
   image: maven:3.9-eclipse-temurin-21
-  # the runner needs both tags, so the job does not run on the Mac runner
+  # beide Tags, sonst landet der Job auf dem Mac-Runner
   tags:
     - docker
     - linux
@@ -12,12 +12,12 @@ build-and-test:
     - name: postgres:16-alpine
       alias: postgres
   variables:
-    # this database only lives while the job runs, so the password is not a secret
+    # DB gibt es nur während des Jobs, das Passwort ist kein Geheimnis
     POSTGRES_DB: lager_test
     POSTGRES_USER: lager
     POSTGRES_PASSWORD: lager
     TEST_DB_URL: jdbc:postgresql://postgres:5432/lager_test
-    # keep downloaded libraries inside the project folder, so GitLab can cache them
+    # Bibliotheken im Projektordner, nur den kann GitLab cachen
     MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
   cache:
     key: maven

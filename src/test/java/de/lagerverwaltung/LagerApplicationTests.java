@@ -8,7 +8,7 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class LagerApplicationTests {
 
-    // fails if the Spring configuration or the database connection is broken
+    // schlägt fehl, wenn Konfiguration oder DB-Verbindung kaputt sind
     @Test
     void contextLoads() {
     }

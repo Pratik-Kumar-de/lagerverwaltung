@@ -1,9 +1,9 @@
 target/
 
-# IDE files
+# nur für meinen Editor
 .idea/
 *.iml
 .vscode/
 
-# local settings and passwords
+# Passwörter gehören nicht ins Repo
 .env
